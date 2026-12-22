@@ -7,8 +7,9 @@
  * In the future consider separating common utils into a separate shared chunk.
  */
 
+import { fetchWasm } from "../wasm-binary";
+
 import bindings from "./woff2-bindings";
-import binary from "./woff2-wasm";
 
 /**
  * Lazy loads wasm and respective bindings for woff2 compression and decompression.
@@ -27,49 +28,56 @@ function convertFromVecToUint8Array(vector: Vector): Uint8Array<ArrayBuffer> {
   return new Uint8Array(arr);
 }
 
-// TODO: consider adding support for fetching the wasm from an URL (external CDN, data URL, etc.)
 const load = (): Promise<{
   compress: (buffer: ArrayBuffer) => Uint8Array<ArrayBuffer>;
   decompress: (buffer: ArrayBuffer) => Uint8Array<ArrayBuffer>;
 }> => {
-  return new Promise((resolve, reject) => {
-    try {
-      // initializing the module manually, so that we could pass in the wasm binary
-      // note that the `bindings.then` is not not promise/A+ compliant, hence the need for another explicit try/catch
-      bindings({ wasmBinary: binary }).then(
-        (module: {
-          woff2Enc: (buffer: ArrayBuffer, byteLength: number) => Vector;
-          woff2Dec: (buffer: ArrayBuffer, byteLength: number) => Vector;
-        }) => {
-          try {
-            // re-exporting only compress and decompress functions (also avoids infinite loop inside emscripten bindings)
-            const woff2 = {
-              compress: (buffer: ArrayBuffer) =>
-                convertFromVecToUint8Array(
-                  module.woff2Enc(buffer, buffer.byteLength),
-                ),
-              decompress: (buffer: ArrayBuffer) =>
-                convertFromVecToUint8Array(
-                  module.woff2Dec(buffer, buffer.byteLength),
-                ),
-            };
+  const wasmBinary = fetchWasm(new URL("./woff2.wasm", import.meta.url));
 
-            resolve(woff2);
-          } catch (e) {
-            reject(e);
-          }
-        },
-      );
-    } catch (e) {
-      reject(e);
-    }
-  });
+  return wasmBinary.then(
+    (binary) =>
+      new Promise((resolve, reject) => {
+        try {
+          // initializing the module manually, so that we could pass in the wasm binary
+          // note that the `bindings.then` is not not promise/A+ compliant, hence the need for another explicit try/catch
+          bindings({ wasmBinary: binary }).then(
+            (module: {
+              woff2Enc: (buffer: ArrayBuffer, byteLength: number) => Vector;
+              woff2Dec: (buffer: ArrayBuffer, byteLength: number) => Vector;
+            }) => {
+              try {
+                // re-exporting only compress and decompress functions (also avoids infinite loop inside emscripten bindings)
+                const woff2 = {
+                  compress: (buffer: ArrayBuffer) =>
+                    convertFromVecToUint8Array(
+                      module.woff2Enc(buffer, buffer.byteLength),
+                    ),
+                  decompress: (buffer: ArrayBuffer) =>
+                    convertFromVecToUint8Array(
+                      module.woff2Dec(buffer, buffer.byteLength),
+                    ),
+                };
+
+                resolve(woff2);
+              } catch (e) {
+                reject(e);
+              }
+            },
+          );
+        } catch (e) {
+          reject(e);
+        }
+      }),
+  );
 };
 
 // lazy loaded default export
 export default (): ReturnType<typeof load> => {
   if (!loadedWasm) {
-    loadedWasm = load();
+    loadedWasm = load().catch((error) => {
+      loadedWasm = null;
+      throw error;
+    });
   }
 
   return loadedWasm;

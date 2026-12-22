@@ -1,4 +1,5 @@
 import fs from "fs";
+import path from "path";
 
 // vitest.setup.ts
 import "vitest-canvas-mock";
@@ -123,6 +124,19 @@ vi.mock(
     };
   },
 );
+
+// read the subset wasm from disk, as the fonts above, without running a server
+vi.mock("./packages/excalidraw/subset/wasm-binary", () => ({
+  fetchWasm: async (url: URL): Promise<ArrayBuffer> => {
+    const content = await fs.promises.readFile(
+      path.join(__dirname, url.pathname),
+    );
+    return content.buffer.slice(
+      content.byteOffset,
+      content.byteOffset + content.byteLength,
+    );
+  },
+}));
 
 // ReactDOM is located inside index.tsx file
 // as a result, we need a place for it to render into

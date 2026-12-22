@@ -87,6 +87,7 @@ cp packages/excalidraw/dist/prod/index.js dist/excalidraw.production.min.js
 cp packages/excalidraw/dist/prod/index.css dist/excalidraw.production.css
 cp packages/excalidraw/dist/prod/chunk-*.js dist/ 2>/dev/null || true
 cp packages/excalidraw/dist/prod/*.chunk.js dist/ 2>/dev/null || true
+cp packages/excalidraw/dist/prod/*.wasm packages/excalidraw/dist/prod/*.wasm.LICENSE.txt dist/
 
 # Copy assets (fonts, locales, data)
 echo "Step 3: Copying assets..."
