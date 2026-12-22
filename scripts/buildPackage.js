@@ -108,6 +108,20 @@ function buildProd(config) {
   });
 }
 
+const SUBSET_WASM = [
+  "subset/harfbuzz/harfbuzz.wasm",
+  "subset/woff2/woff2.wasm",
+];
+
+// the subset loaders fetch their wasm relative to the chunk they are bundled into, at the root of the outdir
+const copySubsetWasm = (outdir) => {
+  for (const file of SUBSET_WASM) {
+    for (const asset of [file, `${file}.LICENSE.txt`]) {
+      fs.copyFileSync(asset, path.join(outdir, path.basename(asset)));
+    }
+  }
+};
+
 const createESMRawBuild = async () => {
   const chunksConfig = {
     entryPoints: ["index.tsx", "**/*.chunk.ts"],
@@ -119,12 +133,14 @@ const createESMRawBuild = async () => {
     ...getConfig("dist/dev"),
     ...chunksConfig,
   });
+  copySubsetWasm("dist/dev");
 
   // production minified buld without sourcemaps
   await buildProd({
     ...getConfig("dist/prod"),
     ...chunksConfig,
   });
+  copySubsetWasm("dist/prod");
 };
 
 (async () => {

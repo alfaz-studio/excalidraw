@@ -7,15 +7,15 @@
  * In the future consider separating common utils into a separate shared chunk.
  */
 
+import { fetchWasm } from "../wasm-binary";
+
 import bindings from "./harfbuzz-bindings";
-import binary from "./harfbuzz-wasm";
 
 /**
  * Lazy loads wasm and respective bindings for font subsetting based on the harfbuzzjs.
  */
 let loadedWasm: ReturnType<typeof load> | null = null;
 
-// TODO: consider adding support for fetching the wasm from an URL (external CDN, data URL, etc.)
 const load = (): Promise<{
   subset: (
     fontBuffer: ArrayBuffer,
@@ -24,6 +24,9 @@ const load = (): Promise<{
 }> => {
   return new Promise(async (resolve, reject) => {
     try {
+      const binary = await fetchWasm(
+        new URL("./harfbuzz.wasm", import.meta.url),
+      );
       const module = await WebAssembly.instantiate(binary);
       const harfbuzzJsWasm = module.instance.exports;
       // @ts-expect-error since `.buffer` is custom prop
@@ -50,7 +53,10 @@ const load = (): Promise<{
 // lazy load the default export
 export default (): ReturnType<typeof load> => {
   if (!loadedWasm) {
-    loadedWasm = load();
+    loadedWasm = load().catch((error) => {
+      loadedWasm = null;
+      throw error;
+    });
   }
 
   return loadedWasm;
